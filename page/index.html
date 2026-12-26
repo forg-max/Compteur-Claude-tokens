@@ -182,7 +182,7 @@ function draw(){
  if(small<D)for(let t=Math.ceil(x0/H)*H;t<=x1;t+=H){const hh=new Date(t).getHours();if(hh%(small/H)==0)g.push(el('line',{x1:X(t),x2:X(t),y1:B,y2:B+(hh%6?5:9),stroke:'var(--ink)'}))}
  let lastX=-99;const dayW=X(x0+D)-X(x0);
  if(span<=1.5*D)for(let t=Math.ceil(x0/H)*H;t<x1;t+=H){const dt=new Date(t);if(dt.getHours()%6==0&&X(t)>18&&X(t)<W-24)g.push(el('text',{x:X(t),y:h-6,'text-anchor':'middle'},hf.format(dt)))}
- else for(let d=dayStart(x0);d<=x1;d=nextDay(d)){if(d<x0-1)continue;const mid=view=='day',x=X(d)+(mid?dayW/2:0);g.push(el('line',{x1:X(d),x2:X(d),y1:B,y2:B+11,stroke:'var(--ink)'}));if(x-lastX>62&&x>22&&x<W-24){g.push(el('text',{x,y:h-6,'text-anchor':'middle'},dsf.format(d)));lastX=x}}
+ else for(let d=dayStart(x0);d<=x1;d=nextDay(d)){if(d<x0-1)continue;const mid=view=='day',x=X(d)+(mid?dayW/2:0);if(dayW>=5||new Date(d).getDate()==1)g.push(el('line',{x1:X(d),x2:X(d),y1:B,y2:B+11,stroke:'var(--ink)'}));if(x-lastX>62&&x>22&&x<W-24){g.push(el('text',{x,y:h-6,'text-anchor':'middle'},dsf.format(d)));lastX=x}}
  const mx=Math.max(L,Math.min(R,X(cut)));
  if(cut>=x0){g.push(el('rect',{x:Math.max(0,Math.min(W-4,mx-2)),y:6,width:4,height:B+8,fill:'var(--hot)'}));const kx=Math.max(9,Math.min(W-9,mx));g.push(el('path',{d:`M${kx-9} 0H${kx+9}V10L${kx} 20L${kx-9} 10Z`,fill:'var(--hot)'}))}
  s.replaceChildren(...g);
