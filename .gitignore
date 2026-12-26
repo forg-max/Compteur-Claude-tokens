@@ -1,0 +1,5 @@
+__pycache__/
+*.log
+.env*
+mod/.claude-plugin/types/
+registre.json*

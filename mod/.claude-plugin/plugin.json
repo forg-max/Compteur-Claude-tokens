@@ -1,0 +1,6 @@
+{
+  "name": "compteur-tokens",
+  "version": "0.1.0",
+  "description": "Envoie les totaux de tokens de Claude Code vers la page « Compteur de tokens », sans utiliser le modèle.",
+  "author": { "name": "forg-max" }
+}

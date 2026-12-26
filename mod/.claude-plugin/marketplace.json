@@ -1,0 +1,5 @@
+{
+  "name": "compteur-claude",
+  "owner": { "name": "forg-max" },
+  "plugins": [{ "name": "compteur-tokens", "source": "./" }]
+}

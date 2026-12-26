@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Compteur de tokens</title>
+<meta name="claude:search" content="Tableau de bord de consommation Claude, en français : nombre total de tokens, valeur en dollars au tarif de l'API, courbe dans le temps avec un curseur orange à déplacer pour lire le total à une heure précise, répartition par modèle, tableau par jour et suivi du crédit Claude Duet. Aussi appelé token tracker, usage dashboard, compteur de crédits.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#f1f2f3);--soft:light-dark(#54575c,#a4a8ae);--line:light-dark(#c3c6ca,#34373b);--face:light-dark(#f7f7f8,#1e2023);--fill:light-dark(#cfd2d6,#2c2f33);--hot:#ff4f00;--hotink:light-dark(#b83800,#ff7a3d);--deep:light-dark(#111214,#0a0b0c);--deepsoft:#a9adb3;--deepline:#3a3d41}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:auto}
+h1{font-size:19px;font-weight:600;margin:0}h2{font-size:clamp(25px,3.4vw,36px);line-height:1.1;font-weight:500;letter-spacing:-.02em;margin:0 0 10px}h3{font-size:17px;font-weight:600;margin:0 0 14px}
+p{margin:0 0 12px;max-width:66ch}small,.s{font-size:14px;color:var(--soft)}
+.first{padding-top:20px}
+.top{display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:space-between;align-items:baseline}
+.live::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--soft);margin-right:8px}.live.ok::before{background:var(--hot)}
+.when{margin-top:clamp(18px,3vw,34px);font-size:17px;font-weight:500}
+.read{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 40px;align-items:end;margin-top:2px}
+.big{font-size:clamp(39px,9.2vw,112px);line-height:1;font-weight:500;letter-spacing:-.045em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.usd{font-size:clamp(32px,4.6vw,58px);line-height:1;font-weight:500;letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.unit{display:block;margin-top:8px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 6px}
+.seg{display:flex;background:var(--fill);border-radius:10px;padding:3px}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:8px;padding:0 15px;background:none;cursor:pointer}
+.seg button{min-height:40px;position:relative}.seg button::after{content:"";position:absolute;inset:-3px 0}
+.seg button[aria-pressed=true]{background:var(--face);font-weight:600}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+#plot{display:block;width:100%;height:clamp(230px,38vh,380px);touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+#plot text{font-size:13px;fill:var(--soft);font-variant-numeric:tabular-nums}
+.nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.nav button,.plain{background:var(--face);border:1px solid var(--line)}
+input{font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 12px;background:var(--face);max-width:100%}
+.nav label{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.day{margin-top:14px;font-size:16px}
+.deep{background:var(--deep);color:#f1f2f3}.deep .s,.deep small{color:var(--deepsoft)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px clamp(28px,5vw,80px)}
+.gauge{position:relative;height:74px;margin:22px 0 4px;border-bottom:2px solid #f1f2f3;background:repeating-linear-gradient(90deg,#777b81 0 1px,transparent 1px 10%) 0 100%/100% 16px no-repeat}
+.gauge i{position:absolute;bottom:0;left:0;height:34px;background:#3a3d41}
+.gauge b{position:absolute;bottom:-2px;width:4px;height:62px;background:var(--hot);margin-left:-2px}
+.ends{display:flex;justify-content:space-between}
+form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:20px}form label{display:grid;gap:6px;flex:1 1 200px}
+.deep input{background:#1e2023;border-color:var(--deepline)}
+.go{background:var(--hot);color:#111;font-weight:600}
+.log{list-style:none;margin:0;padding:0;font-variant-numeric:tabular-nums}.log li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;border-top:1px solid var(--deepline)}.log button{color:var(--deepsoft);padding:0 6px}
+.row{margin-bottom:16px}.row div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-variant-numeric:tabular-nums}.row span+span{color:var(--soft)}
+.track{display:block!important;height:12px;background:var(--fill);margin-top:6px}.track i{display:block;height:100%;background:var(--ink);min-width:2px}
+.row:first-child .track i{background:var(--hot)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:10px 0 10px 14px;border-top:1px solid var(--line);white-space:nowrap}th{font-weight:500;color:var(--soft);border:0}th:first-child,td:first-child{text-align:left;padding-left:0}tr.on td{color:var(--hotink);font-weight:600}
+ul.notes{margin:0;padding:0;list-style:none}ul.notes li{padding:12px 0;border-top:1px solid var(--line);max-width:80ch}
+@media(max-width:760px){.two,.read{grid-template-columns:minmax(0,1fr)}.read{gap:20px}}
+@media(max-width:600px){table{font-size:13px}.seg{flex:1 1 100%}.seg button{flex:1;padding:0 6px}}
+</style>
+</head>
+<body>
+<main>
+<section class="band first"><div class="in">
+ <div class="top"><h1>Compteur de tokens</h1><span class="live s" id="live" role="status">Chargement des compteurs…</span></div>
+ <div class="when" id="when">Depuis la date de départ</div>
+ <div class="read">
+  <div><div class="big" id="tok">—</div><span class="unit s">tokens consommés avec Claude Code</span></div>
+  <div><div class="usd" id="usd">—</div><span class="unit s">valeur au tarif de l'API, pas un montant payé</span></div>
+ </div>
+ <div class="bar">
+  <div class="seg" role="group" aria-label="Mesure"><button id="mT" data-m="tok" aria-pressed="true">Tokens</button><button id="mU" data-m="usd" aria-pressed="false">Dollars</button></div>
+  <div class="seg" role="group" aria-label="Affichage"><button id="vC" data-v="cum" aria-pressed="true">Cumul</button><button id="vD" data-v="day" aria-pressed="false">Par jour</button></div>
+  <div class="seg" role="group" aria-label="Période"><button id="rA" data-r="0" aria-pressed="true">Tout</button><button id="r7" data-r="7" aria-pressed="false">7 jours</button><button id="r1" data-r="1" aria-pressed="false">24 heures</button></div>
+ </div>
+ <svg id="plot" role="slider" tabindex="0" aria-label="Moment affiché" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></svg>
+ <div class="nav"><button id="prev" aria-label="Reculer d'une heure">− 1 h</button><button id="next" aria-label="Avancer d'une heure">+ 1 h</button><button id="now">Maintenant</button><label for="goto"><span class="s">Aller à</span><input type="datetime-local" id="goto" step="3600"></label></div>
+ <p class="day" id="day">Glisse le repère orange sur la courbe pour lire le total à n'importe quelle heure.</p>
+</div></section>
+
+<section class="band deep"><div class="in two">
+ <div>
+  <h2>Crédit promo Claude Duet</h2>
+  <p class="s">500 $ par semaine, du 10 décembre 2026 au 8 janvier 2027. L'e-mail officiel annonce une limite possible de 75 $ par 24 heures. Ce crédit ne sert que dans Duet : Claude Code ne l'entame pas.</p>
+  <div class="usd" id="duse">—</div><span class="unit s" id="dsub">Aucun relevé pour l'instant</span>
+  <div class="gauge" id="gauge" role="img" aria-label="Aucun relevé"><i id="gf" style="width:0"></i><b id="gp" style="left:0"></b></div>
+  <div class="ends s"><span>0 $</span><span>250 $</span><span>500 $</span></div>
+ </div>
+ <div>
+  <h3>Noter le montant utilisé</h3>
+  <p class="s">Claude ne donne ce solde à aucun outil. Recopie le montant utilisé cette semaine depuis Réglages, puis Utilisation : la page garde l'historique.</p>
+  <form id="df"><label for="dv">Utilisé cette semaine, en $<input id="dv" inputmode="decimal" autocomplete="off" placeholder="Par exemple 42,50"></label><button class="go" id="ds">Enregistrer</button></form>
+  <p class="s" id="dm" role="status" style="margin-top:10px"></p>
+  <ul class="log" id="dl"></ul>
+ </div>
+</div></section>
+
+<section class="band"><div class="in">
+ <h2 id="bt">Où partent les tokens</h2><p class="s" id="bs">Répartition au moment choisi sur la courbe.</p>
+ <div class="two" style="margin-top:26px"><div><h3>Par modèle</h3><div id="bm"></div></div><div><h3>Par type de token</h3><div id="bk"></div><h3 style="margin-top:30px">Par appareil</h3><div id="bo"></div></div></div>
+</div></section>
+
+<section class="band" style="background:var(--face)"><div class="in">
+ <h2>Jour par jour</h2>
+ <div class="scroll"><table><thead><tr><th>Jour</th><th>Tokens</th><th>Valeur</th><th>Cumul</th></tr></thead><tbody id="tb"></tbody></table></div>
+</div></section>
+
+<section class="band"><div class="in">
+ <h2>Ce qui est compté</h2>
+ <ul class="notes">
+  <li><strong>Sur le PC :</strong> chaque réponse enregistrée par Claude Code, comptée une seule fois. Les petits appels internes que Claude Code n'enregistre pas manquent, donc le vrai total est un peu plus élevé.</li>
+  <li><strong>Sessions cloud lancées du téléphone :</strong> <span id="cn">relevées à la main.</span> Chacune apparaît en bloc à l'heure de son dernier relevé, pas heure par heure.</li>
+  <li><strong>Pas compté :</strong> les discussions sur claude.ai et dans l'appli, et Duet. Claude ne publie pas leurs tokens.</li>
+  <li><strong>Valeur en dollars :</strong> tokens multipliés par les tarifs officiels de l'API pour chaque modèle et chaque type. C'est ce que le même usage coûterait sans abonnement.</li>
+  <li><strong>Début :</strong> la date de départ choisie dans les réglages.</li>
+ </ul>
+</div></section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),H=36e5,D=864e5,NS='http://www.w3.org/2000/svg';
+const START=Date.parse('2026-01-01T00:00:00Z'),T0=Math.floor(START/H)*H; // Mets ici la même date de départ que dans config.json, en UTC
+const NAMES={o6:'Opus 5.6',o5:'Opus 5.5',s6:'Sonnet 5.6',s5:'Sonnet 5.5',h5:'Haiku 5.5',f5:'Fable 5.2'};
+const KINDS=['Entrée directe','Écriture en cache, 5 min','Écriture en cache, 1 h','Relecture du cache','Réponses de Claude'];
+const nf=new Intl.NumberFormat('fr-FR'),uf=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pf=new Intl.NumberFormat('fr-FR',{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1});
+const df=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long'}),ddf=new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',year:'numeric'}),dsf=new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'short'}),dtf=new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}),hf=new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const usd=n=>uf.format(n/1e9)+' $',short=n=>n>=1e9?nf.format(+(n/1e9).toFixed(2))+' Md':n>=1e6?nf.format(Math.round(n/1e6))+' M':nf.format(n);
+const num=x=>Number.isFinite(+x)?+x:0;
+let docs={pc:null,cloud:null},rows=[],hours=[],mark=null,metric='tok',view='cum',range=0,duet=[],db=null,geo=null;
+const nowH=()=>Math.ceil(Date.now()/H)*H;
+const at=()=>mark??Infinity;
+const dayStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);return+d};
+const nextDay=t=>{const d=new Date(t);d.setDate(d.getDate()+1);return+d};
+// Une ligne = une heure + un modele + un appareil. Une ligne compte au moment T si son heure est finie a T.
+function build(){
+ rows=[];
+ for(const src of['pc','cloud']){const h=docs[src]?.hours||{};
+  for(const k in h){const t=Date.parse(k+':00:00Z');if(Number.isNaN(t))continue;
+   for(const m in h[k]){const a=h[k][m],v=[0,1,2,3,4].map(i=>num(a[i]));rows.push({t,m,src,v,tok:v.reduce((x,y)=>x+y,0),usd:num(a[5])})}}}
+ rows.sort((a,b)=>a.t-b.t);
+ const by=new Map;for(const r of rows){const o=by.get(r.t)||{t:r.t,tok:0,usd:0};o.tok+=r.tok;o.usd+=r.usd;by.set(r.t,o)}
+ hours=[...by.values()];let a=0,b=0;for(const o of hours){a+=o.tok;b+=o.usd;o.ct=a;o.cu=b}
+}
+const sum=(f,k)=>rows.reduce((s,r)=>f(r)?s+r[k]:s,0);
+function cumAt(t){let o=null;for(const h of hours){if(h.t+H<=t)o=h;else break}return o?{tok:o.ct,usd:o.cu}:{tok:0,usd:0}}
+function bars(el,list){const T=list.reduce((s,x)=>s+x.tok,0);list=list.filter(x=>x.tok>0).sort((a,b)=>b.tok-a.tok);el.replaceChildren(...list.map(x=>{const r=document.createElement('div');r.className='row';const l=document.createElement('div'),a=document.createElement('span'),b=document.createElement('span');a.textContent=x.n;b.textContent=nf.format(x.tok)+(x.usd!=null?' · '+usd(x.usd):'')+' · '+(x.tok/T<.001?'< 0,1 %':pf.format(x.tok/T));l.append(a,b);const t=document.createElement('div'),i=document.createElement('i');t.className='track';i.style.width=100*x.tok/T+'%';t.append(i);r.append(l,t);return r}));if(!list.length)el.textContent='Rien à ce moment-là.'}
+function group(f){const m=new Map;for(const r of rows)if(r.t+H<=at()){const k=f(r),o=m.get(k)||{n:k,tok:0,usd:0};o.tok+=r.tok;o.usd+=r.usd;m.set(k,o)}return[...m.values()]}
+function days(){if(!hours.length)return[];const out=[];for(let d=dayStart(START);d<=Date.now();d=nextDay(d)){const e=nextDay(d);let tok=0,u=0;for(const h of hours)if(h.t>=d&&h.t<e){tok+=h.tok;u+=h.usd}out.push({d,e,tok,usd:u})}return out}
+function paint(){
+ const c=mark==null?{tok:sum(()=>1,'tok'),usd:sum(()=>1,'usd')}:cumAt(mark),has=rows.length>0;
+ $('when').textContent=mark==null?'Du '+ddf.format(START)+' à maintenant':'Du '+ddf.format(START)+' au '+dtf.format(mark);
+ $('tok').textContent=has?nf.format(c.tok):'—';$('usd').textContent=has?usd(c.usd):'—';
+ if(has){const p=mark==null?Date.now():mark-1,d=dayStart(p),e=Math.min(nextDay(d),at()),f=r=>r.t>=d&&r.t+H<=(mark==null?Infinity:e);
+  $('day').textContent=(mark==null?"Aujourd'hui":'Ce jour-là, '+df.format(d)+(e<nextDay(d)?' jusqu’à '+hf.format(e):''))+' : '+nf.format(sum(f,'tok'))+' tokens, soit '+usd(sum(f,'usd'))+(mark==null?'. Glisse le repère orange pour remonter dans le temps.':'.')}
+ bars($('bm'),group(r=>NAMES[r.m]||r.m));
+ bars($('bo'),group(r=>r.src=='pc'?'PC':'Cloud, depuis le téléphone'));
+ bars($('bk'),KINDS.map((n,i)=>({n,tok:rows.reduce((s,r)=>r.t+H<=at()?s+r.v[i]:s,0)})));
+ $('bs').textContent=mark==null?'Répartition de tout ce qui a été consommé jusqu’à maintenant.':'Répartition au '+dtf.format(mark)+'.';
+ let acc=0;const sel=mark==null?null:dayStart(mark-1);
+ $('tb').replaceChildren(...days().map(x=>{acc+=x.tok;const tr=document.createElement('tr');if(x.d===sel)tr.className='on';for(const v of[dsf.format(x.d),nf.format(x.tok),usd(x.usd),nf.format(acc)]){const td=document.createElement('td');td.textContent=v;tr.append(td)}return tr}).reverse());
+ draw();
+}
+function nice(m){if(m<=0)return 1;const p=10**Math.floor(Math.log10(m));return[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=m)}
+function el(n,a,t){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e}
+function draw(){
+ const s=$('plot'),W=s.clientWidth,h=s.clientHeight;if(!W)return;s.setAttribute('viewBox',`0 0 ${W} ${h}`);
+ const end=nowH();let x0=range?end-range*D:T0;if(view=='day')x0=dayStart(Math.max(x0,START));
+ const x1=view=='day'?nextDay(dayStart(Date.now())):end,L=2,R=W-2,B=h-34,Tp=22,X=t=>L+(R-L)*(t-x0)/(x1-x0);geo={x0,x1,L,R,end};
+ const key=metric=='tok'?'ct':'cu',fmt=v=>metric=='tok'?short(v):nf.format(+(v/1e9).toFixed(1))+' $',g=[];
+ const ds=days().filter(d=>d.d>=x0);
+ const all=hours.length?hours[hours.length-1][key]:0,base=view=='cum'&&range?cumAt(x0)[metric]:0;
+ const lo=base,max=view=='cum'?all-lo:Math.max(0,...ds.map(d=>d[metric])),top=nice(max/3)*3||1,Y=v=>B-(B-Tp)*(v-(view=='cum'?lo:0))/top;
+ for(let i=1;i<=3;i++){const v=(view=='cum'?lo:0)+top*i/3,y=Y(v);g.push(el('line',{x1:0,x2:W,y1:y,y2:y,stroke:'var(--line)'}),el('text',{x:0,y:y-5},fmt(v)))}
+ const cut=mark??end;
+ if(view=='cum'){
+  let p=`M${X(x0)} ${Y(lo)}`,last=lo;for(const o of hours){if(o.t+H<=x0)continue;p+=`L${X(Math.max(o.t,x0))} ${Y(last)}L${X(Math.min(o.t+H,end))} ${Y(o[key])}`;last=o[key]}p+=`L${X(end)} ${Y(last)}`;
+  const cx=Math.max(L,Math.min(R,X(cut))),cp=el('clipPath',{id:'c'});cp.append(el('rect',{x:0,y:0,width:cx,height:h}));
+  g.push(cp,el('path',{d:p+`L${X(end)} ${B}L${X(x0)} ${B}Z`,fill:'var(--fill)','clip-path':'url(#c)'}),el('path',{d:p,fill:'none',stroke:'var(--soft)','stroke-width':1.5}),el('path',{d:p,fill:'none',stroke:'var(--ink)','stroke-width':2.5,'stroke-linejoin':'round','clip-path':'url(#c)'}));
+ }else for(const d of ds){const a=X(d.d),w=Math.min(X(d.e)-a-2,90),on=mark!=null&&mark-1>=d.d&&mark-1<d.e,y=Y(d[metric]);if(d[metric]>0)g.push(el('rect',{x:a+(X(d.e)-a-w)/2,y,width:Math.max(2,w),height:Math.max(1,B-y),rx:Math.min(3,w/4),fill:on?'var(--hot)':'var(--ink)'}))}
+ // Regle graduee
+ g.push(el('line',{x1:0,x2:W,y1:B,y2:B,stroke:'var(--ink)','stroke-width':1.5}));
+ const span=x1-x0,small=span<=1.5*D?H:span<=8*D?6*H:D;
+ if(small<D)for(let t=Math.ceil(x0/H)*H;t<=x1;t+=H){const hh=new Date(t).getHours();if(hh%(small/H)==0)g.push(el('line',{x1:X(t),x2:X(t),y1:B,y2:B+(hh%6?5:9),stroke:'var(--ink)'}))}
+ let lastX=-99;const dayW=X(x0+D)-X(x0);
+ if(span<=1.5*D)for(let t=Math.ceil(x0/H)*H;t<x1;t+=H){const dt=new Date(t);if(dt.getHours()%6==0&&X(t)>18&&X(t)<W-24)g.push(el('text',{x:X(t),y:h-6,'text-anchor':'middle'},hf.format(dt)))}
+ else for(let d=dayStart(x0);d<=x1;d=nextDay(d)){if(d<x0-1)continue;const mid=view=='day',x=X(d)+(mid?dayW/2:0);g.push(el('line',{x1:X(d),x2:X(d),y1:B,y2:B+11,stroke:'var(--ink)'}));if(x-lastX>62&&x>22&&x<W-24){g.push(el('text',{x,y:h-6,'text-anchor':'middle'},dsf.format(d)));lastX=x}}
+ const mx=Math.max(L,Math.min(R,X(cut)));
+ if(cut>=x0){g.push(el('rect',{x:Math.max(0,Math.min(W-4,mx-2)),y:6,width:4,height:B+8,fill:'var(--hot)'}));const kx=Math.max(9,Math.min(W-9,mx));g.push(el('path',{d:`M${kx-9} 0H${kx+9}V10L${kx} 20L${kx-9} 10Z`,fill:'var(--hot)'}))}
+ s.replaceChildren(...g);
+ s.setAttribute('aria-valuenow',Math.round(100*(Math.min(cut,end)-T0)/(end-T0)));s.setAttribute('aria-valuetext',(mark==null?'Maintenant':dtf.format(mark))+', '+$('tok').textContent+' tokens');
+}
+function set(t){const e=nowH();mark=t==null||t>=e?null:Math.max(T0+H,Math.round(t/H)*H);const d=new Date((mark??Date.now())),z=n=>String(n).padStart(2,'0');if(document.activeElement!==$('goto'))$('goto').value=mark==null?'':`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:00`;paint()}
+const plot=$('plot');let drag=false;
+const pick=e=>{const b=plot.getBoundingClientRect();set(geo.x0+(geo.x1-geo.x0)*(e.clientX-b.left-geo.L)/(geo.R-geo.L))};
+plot.addEventListener('pointerdown',e=>{drag=true;plot.setPointerCapture(e.pointerId);pick(e)});
+plot.addEventListener('pointermove',e=>{if(drag)pick(e)});
+for(const n of['pointerup','pointercancel'])plot.addEventListener(n,()=>drag=false);
+const step=n=>set((mark??nowH())+n*H);
+plot.addEventListener('keydown',e=>{const k={ArrowLeft:-1,ArrowRight:1,PageDown:-24,PageUp:24}[e.key];if(k){e.preventDefault();step(k)}else if(e.key=='End'){e.preventDefault();set(null)}else if(e.key=='Home'){e.preventDefault();set(T0+H)}});
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('now').onclick=()=>set(null);
+$('goto').addEventListener('change',e=>{const t=new Date(e.target.value).getTime();if(!Number.isNaN(t))set(t)});
+for(const b of document.querySelectorAll('.seg button'))b.onclick=()=>{for(const x of b.parentNode.children)x.setAttribute('aria-pressed',x===b);if(b.dataset.m)metric=b.dataset.m;if(b.dataset.v)view=b.dataset.v;if(b.dataset.r!=null)range=+b.dataset.r;if(range&&mark!=null&&mark<nowH()-range*D)mark=null;paint()};
+const ro=new ResizeObserver(()=>draw());ro.observe(plot);
+function status(msg){const l=$('live'),p=docs.pc;if(msg){l.classList.remove('ok');l.textContent=msg;return}
+ if(!p)return;const m=Math.max(0,Math.floor((Date.now()-Date.parse(p.updatedAt))/6e4));l.classList.add('ok');l.textContent='PC relevé '+(m<1?"à l'instant":m<60?`il y a ${m} min`:m<1440?`il y a ${Math.floor(m/60)} h`:'le '+dtf.format(Date.parse(p.updatedAt)))}
+function paintDuet(){
+ const l=duet,z=l[l.length-1];let tot=0;l.forEach((x,i)=>{const p=i?l[i-1].used:0;tot+=x.used>=p?x.used-p:x.used});
+ if(z){$('duse').textContent=uf.format(z.used)+' $ sur 500 $';$('dsub').textContent='Relevé du '+dtf.format(z.at)+'. Au moins '+uf.format(tot)+' $ utilisés depuis le premier relevé.';const w=Math.min(100,z.used/5);$('gf').style.width=w+'%';$('gp').style.left=w+'%';$('gauge').setAttribute('aria-label',uf.format(z.used)+' dollars utilisés sur 500')}
+ else{$('duse').textContent='—';$('dsub').textContent="Aucun relevé pour l'instant";$('gf').style.width='0';$('gp').style.left='0';$('gauge').setAttribute('aria-label','Aucun relevé')}
+ $('dl').replaceChildren(...l.map((x,i)=>{const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span'),c=document.createElement('button');a.textContent=dtf.format(x.at);b.textContent=uf.format(x.used)+' $';c.textContent='Effacer';c.setAttribute('aria-label','Effacer le relevé du '+dtf.format(x.at));c.onclick=async()=>{c.disabled=true;try{await db.doc('duet/'+x.id).delete()}catch{c.disabled=false;$('dm').textContent="L'effacement a échoué. Réessaie."}};li.append(a,b,c);return li}).reverse());
+}
+$('df').addEventListener('submit',async e=>{e.preventDefault();const raw=$('dv').value.trim().replace(/[\s$]/g,'').replace(',','.'),v=Number(raw),m=$('dm');if(raw===''||!Number.isFinite(v)||v<0||v>500){m.textContent='Entre un montant entre 0 et 500.';return}if(!db){m.textContent='Pas de connexion aux données : rien n’a été enregistré.';return}$('ds').disabled=true;const t=Date.now();try{await db.doc('duet/r'+t).set({at:t,used:Math.round(v*100)/100});$('dv').value='';m.textContent='Enregistré.'}catch{m.textContent="L'enregistrement a échoué. Réessaie."}$('ds').disabled=false});
+paint();paintDuet();
+setInterval(()=>{if(docs.pc)status();if(!drag)draw()},3e4);
+(async()=>{
+ const timer=setTimeout(()=>{if(!docs.pc)status('Les compteurs ne répondent pas. Recharge la page.')},10000);
+ const ns=window.claude?await window.claude.use('db'):null;
+ if(!ns){clearTimeout(timer);status('Compteurs indisponibles. Ouvre la page connecté à ton compte Claude.');return}
+ db=ns;
+ const fail=()=>{if(!docs.pc){clearTimeout(timer);status('Lecture des compteurs impossible. Recharge la page.')}};
+ for(const k of['pc','cloud'])db.doc('usage/'+k).onSnapshot(s=>{docs[k]=s.exists?s.data():null;build();if(k=='pc'){clearTimeout(timer);s.exists?status():status('Aucune donnée reçue du PC pour le moment.')}if(k=='cloud'&&docs.cloud)$('cn').textContent=num(docs.cloud.sessions)+' sessions, relevées le '+dtf.format(Date.parse(docs.cloud.updatedAt))+'. Les suivantes ne s’ajoutent pas seules.';paint()},fail);
+ db.collection('duet').onSnapshot(s=>{duet=s.docs.map(d=>({id:d.id,at:num(d.data().at),used:num(d.data().used)})).sort((a,b)=>a.at-b.at);paintDuet()},()=>{$('dm').textContent='Historique du crédit illisible pour le moment.'});
+})();
+}
+</script>
+</body>
+</html>
